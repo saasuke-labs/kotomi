@@ -109,8 +109,8 @@ Widget: sources in `frontend/src/{api.js,ui.js,styles.css}`; `frontend/build.sh`
 
 ## CI, release, deploy
 
-- One workflow, `.github/workflows/deploy_kotomi.yaml` ("Kotomi CI"), on push and PR to `main`: `unit-tests` (`go test ./pkg/... ./cmd/... -race`), `integration-tests`, `e2e-tests`, all on Go 1.25.x, and `docker-build` (builds the image and checks `/healthz`). Nothing deploys from CI.
-- Production is a Hetzner VPS: `deploy/hetzner/` (Docker Compose + Caddy for HTTPS, SQLite volume, `backup.sh`), guide in `docs/HETZNER_DEPLOYMENT.md`. Deploying is manual: `git pull` and `docker compose up -d --build` on the server. The old Cloud Run deploy was removed; `docs/GCP_DEPLOYMENT_SETUP.md` is historical.
+- One workflow, `.github/workflows/deploy_kotomi.yaml` ("Kotomi CI"), on push and PR to `main`: `unit-tests` (`go test ./pkg/... ./cmd/... -race`), `integration-tests`, `e2e-tests`, all on Go 1.25.x, `docker-build` (builds the image and checks `/healthz`), and on push to `main` `deploy`, which SSHes into the Hetzner VPS (secrets `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_SSH_KEY`, optional `HETZNER_KNOWN_HOSTS`, variable `HETZNER_APP_DIR`) and runs `deploy/hetzner/deploy.sh` at the pushed commit. It is skipped while the secrets are unset. **Once they are set, every merge to `main` deploys to production.**
+- Production is a Hetzner VPS: `deploy/hetzner/` (Docker Compose + Caddy for HTTPS, SQLite volume, `backup.sh`), guide in `docs/HETZNER_DEPLOYMENT.md`. Manual deploy: `git pull && deploy/hetzner/deploy.sh` on the server (backs up, rebuilds, waits for `/healthz`). The old Cloud Run deploy was removed; `docs/GCP_DEPLOYMENT_SETUP.md` is historical.
 - Cutting a version is manual: edit `VERSION`, add a section to `CHANGELOG.md` (Keep a Changelog), tag `vX.Y.Z`, create the GitHub release. See `docs/RELEASE_PROCESS.md`.
 
 ## Which docs to trust

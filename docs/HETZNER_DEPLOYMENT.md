@@ -144,17 +144,73 @@ docker compose start kotomi
 
 ## Updating
 
+Every push to `main` deploys automatically once the secrets below are set
+(see [Automatic deploys](#automatic-deploys)). To deploy by hand on the server:
+
 ```bash
 cd /opt/kotomi
 git pull
-cd deploy/hetzner
-./backup.sh
-docker compose up -d --build
-docker image prune -f
+deploy/hetzner/deploy.sh
 ```
 
-The startup log line `server starting` shows the version you set in
-`KOTOMI_VERSION`.
+`deploy.sh` backs up the database (if Kotomi is running), rebuilds the image,
+restarts the containers, waits for `/healthz`, and prunes old images. The
+startup log line `server starting` shows the version and commit.
+
+## Automatic deploys
+
+`.github/workflows/deploy_kotomi.yaml` has a `deploy` job. After the tests and the
+Docker build check pass on a push to `main`, it SSHes into the server, resets
+`/opt/kotomi` to the pushed commit and runs `deploy/hetzner/deploy.sh`. Nothing
+else leaves GitHub: the `.env` file stays on the server. Until the secrets exist
+the job is skipped with a notice.
+
+1. On your machine, create a key used only for deploys:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C kotomi-deploy -f kotomi-deploy
+   ```
+
+2. On the server, allow it. Using a dedicated user is safer than root:
+
+   ```bash
+   adduser --disabled-password --gecos "" deploy
+   usermod -aG docker deploy
+   chown -R deploy:deploy /opt/kotomi
+   mkdir -p /home/deploy/.ssh
+   cat >> /home/deploy/.ssh/authorized_keys   # paste kotomi-deploy.pub, then Ctrl-D
+   chown -R deploy:deploy /home/deploy/.ssh && chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/authorized_keys
+   ```
+
+   (Membership in the `docker` group is effectively root on that machine; the
+   gain is a separate key you can revoke, not a sandbox.)
+
+3. Pin the server's host key so CI can't be tricked by another machine. On your
+   machine, after you have SSHed to the server once:
+
+   ```bash
+   ssh-keyscan -H <server-ip>
+   ```
+
+   Check the fingerprint matches what the Hetzner console or your first SSH
+   login showed.
+
+4. In GitHub: **Settings → Secrets and variables → Actions → New repository secret**:
+
+   | Secret | Value |
+   | --- | --- |
+   | `HETZNER_HOST` | Server IP or hostname |
+   | `HETZNER_USER` | `deploy` (defaults to `root` if unset) |
+   | `HETZNER_SSH_KEY` | Contents of the private key file `kotomi-deploy` |
+   | `HETZNER_KNOWN_HOSTS` | Output of the `ssh-keyscan` in step 3 (optional but recommended) |
+
+   If the app is not in `/opt/kotomi`, add a repository **variable**
+   `HETZNER_APP_DIR` with its path.
+
+5. Delete the local `kotomi-deploy` private key once it is stored in GitHub.
+
+Do the first deploy by hand (section 5 above) so `.env` exists; after that,
+merging to `main` is enough. Check the run under the repository's **Actions** tab.
 
 ## Notes
 
@@ -164,4 +220,4 @@ The startup log line `server starting` shows the version you set in
   (`RATE_LIMIT_GET`, `RATE_LIMIT_POST`) see real client addresses.
 - Keep `DB_PROVIDER=sqlite` (Compose sets it). Firestore only covers comments;
   the admin panel and reactions need SQLite.
-- Nothing deploys automatically. CI (`.github/workflows/deploy_kotomi.yaml`) runs the tests and checks that the Docker image builds; you update the server with the steps above.
+- CI always runs the tests and the Docker build check; the `deploy` job only runs on pushes to `main` and only when the `HETZNER_*` secrets are set.

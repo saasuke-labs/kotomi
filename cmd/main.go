@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"html/template"
 	"log"
 	"log/slog"
 	"net/http"
@@ -19,6 +18,7 @@ import (
 	"github.com/saasuke-labs/kotomi/pkg/logging"
 	"github.com/saasuke-labs/kotomi/pkg/moderation"
 	"github.com/saasuke-labs/kotomi/pkg/notifications"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // @title Kotomi API
@@ -68,6 +68,14 @@ func (a *InMemoryStoreAdapter) Close() error {
 	return nil // No cleanup needed for in-memory
 }
 
+// Set at build time with -ldflags "-X main.version=... -X main.commit=... -X main.buildTime=..."
+// (the Dockerfile does this).
+var (
+	version   = "dev"
+	commit    = "unknown"
+	buildTime = "unknown"
+)
+
 func main() {
 	// Initialize structured logger with context-aware handler
 	jsonHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
@@ -108,44 +116,12 @@ func main() {
 		logger.Warn("session store initialization warning", "error", err)
 	}
 
-	// Load templates
-	templates, err := template.ParseGlob("templates/**/*.html")
-	if err != nil {
-		logger.Warn("failed to load templates", "error", err)
-		// Try alternative pattern
-		templates, err = template.ParseGlob("templates/*.html")
-		if err != nil {
-			logger.Warn("failed to load templates with alternative pattern", "error", err)
-		}
-	}
-
-	// If templates still not loaded, try loading individually
-	if templates == nil {
-		templates = template.New("main")
-		templateFiles := []string{
-			"templates/base.html",
-			"templates/login.html",
-			"templates/admin/dashboard.html",
-			"templates/admin/sites/list.html",
-			"templates/admin/sites/detail.html",
-			"templates/admin/sites/form.html",
-			"templates/admin/pages/list.html",
-			"templates/admin/pages/form.html",
-			"templates/admin/comments/list.html",
-			"templates/admin/comments/row.html",
-			"templates/admin/reactions/list.html",
-			"templates/admin/reactions/form.html",
-			"templates/admin/moderation/form.html",
-			"templates/admin/notifications/form.html",
-			"templates/admin/users/list.html",
-			"templates/admin/users/detail.html",
-		}
-		for _, file := range templateFiles {
-			_, err := templates.ParseFiles(file)
-			if err != nil {
-				logger.Warn("could not load template", "file", file, "error", err)
-			}
-		}
+	// Load admin templates (each layout page gets its own set; see pkg/templates)
+	var templates views.Executor
+	if set, err := views.Load("templates"); err != nil {
+		logger.Warn("failed to load templates, admin pages will not render", "error", err)
+	} else {
+		templates = set
 	}
 
 	// Initialize AI moderation
@@ -210,7 +186,7 @@ func main() {
 
 	// Start server in a goroutine
 	go func() {
-		logger.Info("server starting", "port", port, "address", "http://localhost:"+port)
+		logger.Info("server starting", "version", version, "commit", commit, "built", buildTime, "port", port, "address", "http://localhost:"+port)
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			logger.Error("server failed", "error", err)
 			log.Fatalf("Server failed: %v", err)

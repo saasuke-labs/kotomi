@@ -1,0 +1,51 @@
+# Kotomi on a single VPS (written for Hetzner Cloud, works on any Docker host).
+#
+#   cp .env.example .env    # then fill it in
+#   docker compose up -d --build
+#
+# Caddy terminates HTTPS (Let's Encrypt, automatic) and proxies to Kotomi.
+# Kotomi is not published on the host; only ports 80 and 443 are.
+# See docs/HETZNER_DEPLOYMENT.md.
+
+services:
+  kotomi:
+    build:
+      context: ../..
+      args:
+        VERSION: ${KOTOMI_VERSION:-dev}
+        COMMIT: ${KOTOMI_COMMIT:-unknown}
+    image: kotomi:${KOTOMI_VERSION:-dev}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8080"
+      DB_PROVIDER: sqlite
+      DB_PATH: /app/data/kotomi.db
+      ENV: production
+      AUTH0_CALLBACK_URL: https://${KOTOMI_DOMAIN}/callback
+    volumes:
+      - kotomi-data:/app/data
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - kotomi
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      KOTOMI_DOMAIN: ${KOTOMI_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  kotomi-data:
+  caddy-data:
+  caddy-config:

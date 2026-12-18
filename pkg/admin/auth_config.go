@@ -5,23 +5,23 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"log"
 	"net/http"
 
 	"github.com/gorilla/mux"
 	"github.com/saasuke-labs/kotomi/pkg/auth"
 	"github.com/saasuke-labs/kotomi/pkg/models"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // AuthConfigHandler handles site authentication configuration requests
 type AuthConfigHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 }
 
 // NewAuthConfigHandler creates a new auth config handler
-func NewAuthConfigHandler(db *sql.DB, templates *template.Template) *AuthConfigHandler {
+func NewAuthConfigHandler(db *sql.DB, templates views.Executor) *AuthConfigHandler {
 	return &AuthConfigHandler{
 		db:        db,
 		templates: templates,

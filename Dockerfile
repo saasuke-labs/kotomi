@@ -32,8 +32,8 @@ FROM alpine:3.19
 
 WORKDIR /app
 
-# Install wget for health checks
-RUN apk add --no-cache wget || echo "wget install failed, health check may not work" && \
+# wget for health checks, sqlite for online backups (deploy/hetzner/backup.sh)
+RUN apk add --no-cache wget sqlite || echo "wget/sqlite install failed, health check and backups may not work" && \
     addgroup -g 1000 kotomi 2>/dev/null || true && \
     adduser -D -u 1000 -G kotomi kotomi 2>/dev/null || true && \
     mkdir -p /app/data && \

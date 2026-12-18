@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -14,13 +13,14 @@ import (
 	"github.com/saasuke-labs/kotomi/pkg/db"
 	"github.com/saasuke-labs/kotomi/pkg/moderation"
 	"github.com/saasuke-labs/kotomi/pkg/notifications"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // ServerHandlers wraps the server dependencies for handler methods
 type ServerHandlers struct {
 	CommentStore          db.Store
 	DB                    *sql.DB
-	Templates             *template.Template
+	Templates             views.Executor
 	Auth0Config           *auth.Auth0Config
 	Moderator             moderation.Moderator
 	ModerationConfigStore *moderation.ConfigStore
@@ -32,7 +32,7 @@ type ServerHandlers struct {
 func NewHandlers(
 	commentStore db.Store,
 	db *sql.DB,
-	templates *template.Template,
+	templates views.Executor,
 	auth0Config *auth.Auth0Config,
 	moderator moderation.Moderator,
 	moderationConfigStore *moderation.ConfigStore,

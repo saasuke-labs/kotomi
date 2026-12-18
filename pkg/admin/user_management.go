@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"html/template"
 	"net/http"
 	"strings"
 	"time"
@@ -12,16 +11,17 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/saasuke-labs/kotomi/pkg/auth"
 	"github.com/saasuke-labs/kotomi/pkg/models"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // UserManagementHandler handles admin user management endpoints
 type UserManagementHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 }
 
 // NewUserManagementHandler creates a new user management handler
-func NewUserManagementHandler(db *sql.DB, templates *template.Template) *UserManagementHandler {
+func NewUserManagementHandler(db *sql.DB, templates views.Executor) *UserManagementHandler {
 	return &UserManagementHandler{
 		db:        db,
 		templates: templates,

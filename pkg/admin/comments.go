@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"log"
 	"net/http"
 	"strings"
@@ -16,18 +15,19 @@ import (
 	"github.com/saasuke-labs/kotomi/pkg/db"
 	"github.com/saasuke-labs/kotomi/pkg/models"
 	"github.com/saasuke-labs/kotomi/pkg/notifications"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // CommentsHandler handles comment moderation requests
 type CommentsHandler struct {
 	db                *sql.DB
 	commentStore      db.Store
-	templates         *template.Template
+	templates         views.Executor
 	notificationQueue *notifications.Queue
 }
 
 // NewCommentsHandler creates a new comments handler
-func NewCommentsHandler(sqlDB *sql.DB, commentStore db.Store, templates *template.Template) *CommentsHandler {
+func NewCommentsHandler(sqlDB *sql.DB, commentStore db.Store, templates views.Executor) *CommentsHandler {
 	return &CommentsHandler{
 		db:                sqlDB,
 		commentStore:      commentStore,
@@ -81,10 +81,10 @@ func (h *CommentsHandler) ListComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if this is an HTMX request or regular page load
-	if r.Header.Get("HX-Request") == "true" || r.Header.Get("Accept") == "text/html" {
+	// HTMX swaps get the fragment; a browser page load gets it inside the layout
+	if isHTMX(r) || wantsHTML(r) {
 		if h.templates != nil {
-			err = h.templates.ExecuteTemplate(w, "comments/list.html", map[string]interface{}{
+			err = renderFragment(w, r, h.templates, "comments/list.html", map[string]interface{}{
 				"Comments": commentsList,
 				"SiteID":   siteID,
 				"Status":   status,

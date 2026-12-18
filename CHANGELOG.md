@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Self-hosting on a VPS: `deploy/hetzner/` (Docker Compose, Caddy with automatic HTTPS, SQLite volume, `backup.sh`) and `docs/HETZNER_DEPLOYMENT.md`
+- The startup log shows the version, commit and build time passed by the Dockerfile
 - Smoke test scripts for deployment validation
   - Basic smoke test (`scripts/smoke_test.sh`) - validates health, APIs, admin panel, docs
   - Authenticated smoke test (`scripts/smoke_test_authenticated.sh`) - tests full JWT flow
@@ -21,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Bug report template with impact assessment
   - Feature request template with priority levels
 - Phase 2 implementation summary document
+
+### Fixed
+- Admin panel pages failed with "Template error": templates under `templates/admin/` were never loaded, and pages sharing the base layout overwrote each other. They now load per page (`pkg/templates`).
+- Opening admin pages such as `/admin/sites` in the browser returned JSON or a bare HTML fragment; they now render inside the admin layout. HTMX requests still get fragments and API clients still get JSON.
 
 ### Changed
 - Updated documentation to use correct health endpoint (`/healthz` instead of `/health`)

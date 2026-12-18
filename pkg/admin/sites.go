@@ -3,22 +3,22 @@ package admin
 import (
 	"database/sql"
 	"encoding/json"
-	"html/template"
 	"net/http"
 
 	"github.com/gorilla/mux"
 	"github.com/saasuke-labs/kotomi/pkg/auth"
 	"github.com/saasuke-labs/kotomi/pkg/models"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // SitesHandler handles site-related requests
 type SitesHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 }
 
 // NewSitesHandler creates a new sites handler
-func NewSitesHandler(db *sql.DB, templates *template.Template) *SitesHandler {
+func NewSitesHandler(db *sql.DB, templates views.Executor) *SitesHandler {
 	return &SitesHandler{
 		db:        db,
 		templates: templates,
@@ -40,11 +40,10 @@ func (h *SitesHandler) ListSites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if this is an HTMX request
-	if r.Header.Get("HX-Request") == "true" {
-		// Return partial HTML for HTMX
+	// HTMX swaps get the fragment; a browser page load gets it inside the layout
+	if isHTMX(r) || wantsHTML(r) {
 		if h.templates != nil {
-			err = h.templates.ExecuteTemplate(w, "sites/list.html", map[string]interface{}{
+			err = renderFragment(w, r, h.templates, "sites/list.html", map[string]interface{}{
 				"Sites": sites,
 			})
 			if err != nil {
@@ -91,10 +90,10 @@ func (h *SitesHandler) GetSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if this is an HTMX request
-	if r.Header.Get("HX-Request") == "true" {
+	// HTMX swaps get the fragment; a browser page load gets it inside the layout
+	if isHTMX(r) || wantsHTML(r) {
 		if h.templates != nil {
-			err = h.templates.ExecuteTemplate(w, "sites/detail.html", map[string]interface{}{
+			err = renderFragment(w, r, h.templates, "sites/detail.html", map[string]interface{}{
 				"Site":  site,
 				"Pages": pages,
 			})
@@ -276,7 +275,7 @@ func (h *SitesHandler) ShowSiteForm(w http.ResponseWriter, r *http.Request) {
 		data["Site"] = site
 	}
 
-	err := h.templates.ExecuteTemplate(w, "sites/form.html", data)
+	err := renderFragment(w, r, h.templates, "sites/form.html", data)
 	if err != nil {
 		http.Error(w, "Template error", http.StatusInternalServerError)
 	}

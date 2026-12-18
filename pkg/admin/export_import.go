@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -13,16 +12,17 @@ import (
 	"github.com/saasuke-labs/kotomi/pkg/export"
 	importpkg "github.com/saasuke-labs/kotomi/pkg/import"
 	"github.com/saasuke-labs/kotomi/pkg/models"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // ExportImportHandler handles export and import operations
 type ExportImportHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 }
 
 // NewExportImportHandler creates a new export/import handler
-func NewExportImportHandler(db *sql.DB, templates *template.Template) *ExportImportHandler {
+func NewExportImportHandler(db *sql.DB, templates views.Executor) *ExportImportHandler {
 	return &ExportImportHandler{
 		db:        db,
 		templates: templates,

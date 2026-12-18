@@ -36,3 +36,6 @@ kotomi
 # Backup files
 *.bak
 *~
+
+# Hetzner deploy: local secrets and backups
+deploy/hetzner/backups/

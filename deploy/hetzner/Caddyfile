@@ -1,0 +1,16 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$KOTOMI_DOMAIN} {
+	encode zstd gzip
+
+	# Caddy replaces any X-Forwarded-For sent by the client with the real
+	# client IP, so Kotomi's per-IP rate limiting sees the right address.
+	reverse_proxy kotomi:8080
+
+	log {
+		output stdout
+		format console
+	}
+}

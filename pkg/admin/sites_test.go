@@ -14,6 +14,7 @@ import (
 	"github.com/saasuke-labs/kotomi/pkg/auth"
 	"github.com/saasuke-labs/kotomi/pkg/comments"
 	"github.com/saasuke-labs/kotomi/pkg/models"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // Helper function to create a test database
@@ -488,5 +489,81 @@ func TestSitesHandler_CreateSite_FormEncoded(t *testing.T) {
 	}
 	if !found {
 		t.Error("Expected site 'Form Site' to be created")
+	}
+}
+
+func TestSitesHandler_ListSites_RendersForBrowserHTMXAndAPI(t *testing.T) {
+	sqliteStore := createTestDB(t)
+	defer sqliteStore.Close()
+
+	db := sqliteStore.GetDB()
+	tmpl, err := views.Load("../../templates")
+	if err != nil {
+		t.Fatalf("loading templates: %v", err)
+	}
+	handler := NewSitesHandler(db, tmpl)
+
+	adminUserStore := models.NewAdminUserStore(db)
+	user, _ := adminUserStore.Create(context.Background(), "test@example.com", "Test User", "auth0|123")
+	siteStore := models.NewSiteStore(db)
+	_, _ = siteStore.Create(context.Background(), user.ID, "My Blog", "blog.example.com", "")
+
+	tests := []struct {
+		name        string
+		headers     map[string]string
+		contentType string
+		contains    []string
+		excludes    []string
+	}{
+		{
+			name:        "browser page load gets the full admin page",
+			headers:     map[string]string{"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"},
+			contentType: "text/html",
+			contains:    []string{"<html", "Kotomi Admin", "My Blog"},
+		},
+		{
+			name:        "HTMX gets the fragment only",
+			headers:     map[string]string{"HX-Request": "true"},
+			contentType: "text/html",
+			contains:    []string{"My Blog"},
+			excludes:    []string{"<html"},
+		},
+		{
+			name:        "API client gets JSON",
+			headers:     map[string]string{"Accept": "application/json"},
+			contentType: "application/json",
+			contains:    []string{`"name":"My Blog"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/admin/sites", nil)
+			for k, v := range tt.headers {
+				req.Header.Set(k, v)
+			}
+			req = req.WithContext(contextWithUser(user.ID))
+			w := httptest.NewRecorder()
+
+			handler.ListSites(w, req)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, body: %s", w.Code, w.Body.String())
+			}
+			if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, tt.contentType) {
+				t.Errorf("Content-Type = %q, want %s", ct, tt.contentType)
+			}
+			body := w.Body.String()
+			for _, s := range tt.contains {
+				if !strings.Contains(body, s) {
+					t.Errorf("body missing %q:\n%s", s, body)
+				}
+			}
+			for _, s := range tt.excludes {
+				if strings.Contains(body, s) {
+					t.Errorf("body should not contain %q", s)
+				}
+			}
+		})
 	}
 }

@@ -2,24 +2,24 @@ package admin
 
 import (
 	"database/sql"
-	"html/template"
 	"log"
 	"net/http"
 	"strconv"
 
 	"github.com/gorilla/mux"
 	"github.com/saasuke-labs/kotomi/pkg/notifications"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // NotificationsHandler handles notification configuration requests
 type NotificationsHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 	store     *notifications.Store
 }
 
 // NewNotificationsHandler creates a new notifications handler
-func NewNotificationsHandler(db *sql.DB, templates *template.Template) *NotificationsHandler {
+func NewNotificationsHandler(db *sql.DB, templates views.Executor) *NotificationsHandler {
 	return &NotificationsHandler{
 		db:        db,
 		templates: templates,

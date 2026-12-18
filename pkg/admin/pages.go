@@ -3,22 +3,22 @@ package admin
 import (
 	"database/sql"
 	"encoding/json"
-	"html/template"
 	"net/http"
 
 	"github.com/gorilla/mux"
 	"github.com/saasuke-labs/kotomi/pkg/auth"
 	"github.com/saasuke-labs/kotomi/pkg/models"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // PagesHandler handles page-related requests
 type PagesHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 }
 
 // NewPagesHandler creates a new pages handler
-func NewPagesHandler(db *sql.DB, templates *template.Template) *PagesHandler {
+func NewPagesHandler(db *sql.DB, templates views.Executor) *PagesHandler {
 	return &PagesHandler{
 		db:        db,
 		templates: templates,
@@ -56,10 +56,10 @@ func (h *PagesHandler) ListPages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if this is an HTMX request
-	if r.Header.Get("HX-Request") == "true" {
+	// HTMX swaps get the fragment; a browser page load gets it inside the layout
+	if isHTMX(r) || wantsHTML(r) {
 		if h.templates != nil {
-			err = h.templates.ExecuteTemplate(w, "pages/list.html", map[string]interface{}{
+			err = renderFragment(w, r, h.templates, "pages/list.html", map[string]interface{}{
 				"Pages":  pages,
 				"SiteID": siteID,
 			})
@@ -298,7 +298,7 @@ func (h *PagesHandler) ShowPageForm(w http.ResponseWriter, r *http.Request) {
 		data["Page"] = page
 	}
 
-	err := h.templates.ExecuteTemplate(w, "pages/form.html", data)
+	err := renderFragment(w, r, h.templates, "pages/form.html", data)
 	if err != nil {
 		http.Error(w, "Template error", http.StatusInternalServerError)
 	}

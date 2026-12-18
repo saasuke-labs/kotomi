@@ -1,0 +1,10 @@
+# Keep secrets, local databases and build output out of the build context.
+.git
+.env
+**/.env
+*.db
+*.db-shm
+*.db-wal
+deploy/hetzner/backups/
+kotomi
+main

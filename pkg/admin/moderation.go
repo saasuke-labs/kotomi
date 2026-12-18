@@ -3,24 +3,24 @@ package admin
 import (
 	"database/sql"
 	"fmt"
-	"html/template"
 	"log"
 	"net/http"
 	"strconv"
 
 	"github.com/gorilla/mux"
 	"github.com/saasuke-labs/kotomi/pkg/moderation"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // ModerationHandler handles moderation configuration requests
 type ModerationHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 	store     *moderation.ConfigStore
 }
 
 // NewModerationHandler creates a new moderation handler
-func NewModerationHandler(db *sql.DB, templates *template.Template) *ModerationHandler {
+func NewModerationHandler(db *sql.DB, templates views.Executor) *ModerationHandler {
 	return &ModerationHandler{
 		db:        db,
 		templates: templates,

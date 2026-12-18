@@ -3,23 +3,23 @@ package admin
 import (
 	"database/sql"
 	"encoding/json"
-	"html/template"
 	"log"
 	"net/http"
 
 	"github.com/gorilla/mux"
 	"github.com/saasuke-labs/kotomi/pkg/auth"
 	"github.com/saasuke-labs/kotomi/pkg/models"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // ReactionsHandler handles admin operations for reactions
 type ReactionsHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 }
 
 // NewReactionsHandler creates a new reactions handler
-func NewReactionsHandler(db *sql.DB, templates *template.Template) *ReactionsHandler {
+func NewReactionsHandler(db *sql.DB, templates views.Executor) *ReactionsHandler {
 	return &ReactionsHandler{
 		db:        db,
 		templates: templates,
@@ -59,7 +59,7 @@ func (h *ReactionsHandler) ListAllowedReactions(w http.ResponseWriter, r *http.R
 		"Reactions": reactions,
 	}
 
-	if err := h.templates.ExecuteTemplate(w, "admin/reactions/list.html", data); err != nil {
+	if err := renderFragment(w, r, h.templates, "admin/reactions/list.html", data); err != nil {
 		log.Printf("Template error: %v", err)
 		http.Error(w, "Template error", http.StatusInternalServerError)
 	}
@@ -106,7 +106,7 @@ func (h *ReactionsHandler) ShowReactionForm(w http.ResponseWriter, r *http.Reque
 		"IsEdit":   reactionID != "",
 	}
 
-	if err := h.templates.ExecuteTemplate(w, "admin/reactions/form.html", data); err != nil {
+	if err := renderFragment(w, r, h.templates, "admin/reactions/form.html", data); err != nil {
 		log.Printf("Template error: %v", err)
 		http.Error(w, "Template error", http.StatusInternalServerError)
 	}

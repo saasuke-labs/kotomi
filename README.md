@@ -100,14 +100,11 @@ go run cmd/main.go
 
 For detailed Firestore setup instructions, see [Firestore Setup Guide](docs/FIRESTORE_SETUP.md).
 
-### GCP Cloud Run Deployment
+### Deploying to a VPS (Hetzner)
 
-For production deployment to Google Cloud Platform, see the **[GCP Deployment Setup Guide](docs/GCP_DEPLOYMENT_SETUP.md)**.
+Production runs on a single VPS with Docker Compose and Caddy (automatic HTTPS). See the **[Hetzner Deployment Guide](docs/HETZNER_DEPLOYMENT.md)** and `deploy/hetzner/`.
 
-The GitHub Actions workflow automatically:
-- Runs tests on every push
-- Builds and pushes Docker images to Artifact Registry
-- Deploys to Cloud Run on main branch
+The GitHub Actions workflow runs the tests and checks that the Docker image builds on every push and pull request. It does not deploy.
 
 ## Documentation & Guides
 

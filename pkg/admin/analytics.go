@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"log"
 	"net/http"
 	"strconv"
@@ -14,16 +13,17 @@ import (
 	"github.com/saasuke-labs/kotomi/pkg/analytics"
 	"github.com/saasuke-labs/kotomi/pkg/auth"
 	"github.com/saasuke-labs/kotomi/pkg/models"
+	views "github.com/saasuke-labs/kotomi/pkg/templates"
 )
 
 // AnalyticsHandler handles analytics-related admin requests
 type AnalyticsHandler struct {
 	db        *sql.DB
-	templates *template.Template
+	templates views.Executor
 }
 
 // NewAnalyticsHandler creates a new analytics handler
-func NewAnalyticsHandler(db *sql.DB, templates *template.Template) *AnalyticsHandler {
+func NewAnalyticsHandler(db *sql.DB, templates views.Executor) *AnalyticsHandler {
 	return &AnalyticsHandler{
 		db:        db,
 		templates: templates,

@@ -93,24 +93,24 @@ Widget: sources in `frontend/src/{api.js,ui.js,styles.css}`; `frontend/build.sh`
 ## Conventions and gotchas
 
 - **Working directory matters.** `templates/` and `static/` are read by relative path at runtime, so the binary must run from the repo root (the Docker image copies both next to the binary).
-- **Admin template loading looks broken.** `cmd/main.go` calls `template.ParseGlob("templates/**/*.html")`; Go globs have no recursive `**`, so only `templates/admin/dashboard.html` is parsed (as `dashboard.html`) and the per-file fallback never runs. Handlers then execute names such as `admin/dashboard.html`, `login.html`, `sites/list.html`, and template `define` names are inconsistent (`reactions/list.html` defined, `admin/reactions/list.html` requested). Verified: `GET /admin` without Auth0 returns 500 "Template error". No test covers admin HTML rendering. Check this before trusting any admin page, and fix loading and naming together.
+- **Admin templates** load through `pkg/templates` (`views.Load("templates")` in `cmd/main.go`). Layout pages (`{{template "base.html" .}}` + `define "title"/"content"`) each get their own set; fragments (`{{define "sites/list.html"}}`) share one. Lookups accept names with or without the `admin/` prefix. Handlers render fragments with `renderFragment` (`pkg/admin/render.go`): HTMX gets the fragment, a browser page load (`Accept: text/html`) gets it inside `base.html`, other clients keep JSON. A new handler template name must be added to `handlerTemplateNames` in `pkg/templates/templates_test.go`.
 - Kotomi-mode JWTs are signed with a hard-coded secret, `"kotomi-internal-jwt-secret-change-in-production-" + siteID`, duplicated in `pkg/auth/handlers.go` (`GetJWTSecret`) and `pkg/auth/jwt_validator.go` (`validateKotomiToken`). Keep both in sync until it moves to configuration.
 - `GET .../comments` returns comments of every status; neither store filters on `approved`.
 - Widget build: `frontend/src/kotomi.js` is read by `build.sh` but never used. The `Kotomi` class that ships is the heredoc inside `build.sh`, so change it there (and mirror `src/kotomi.js`). After building, copy `frontend/dist/kotomi*` to `static/` by hand; nothing automates it. The minified JS is a plain copy.
 - Schema changes go in the single `CREATE TABLE IF NOT EXISTS` block in `pkg/comments/sqlite.go`. There is no migration system, so existing databases do not pick up column changes.
 - Generated, do not hand-edit: `docs/docs.go`, `docs/swagger.json`, `docs/swagger.yaml` (from the `// @...` annotations on handlers and `cmd/main.go`), `frontend/dist/*`, `static/kotomi*`. `docs/` is both a Go package (imported by `routes.go`) and the home of prose docs and `docs/index.html`.
 - Dead files: `cmd/main.go.backup`, `cmd/main.go.old` (pre-refactor monolith), `cmd/main_test.go.disabled`, `cmd/reactions_test.go.disabled`. `cmd/` currently has no tests. `InMemoryStoreAdapter` in `cmd/main.go` and `comments.SitePagesIndex` are unused leftovers. `TEST_MODE` is set by CI and e2e but read nowhere.
-- The Dockerfile passes `-X main.version/commit/buildTime`, but `cmd/main.go` declares none of them, so the flags do nothing. The running binary does not know its version.
+- The Dockerfile passes `-X main.version/commit/buildTime` into the vars in `cmd/main.go`; the `server starting` log line shows them (`dev` for a plain `go build`).
 - 57 Go files are not `gofmt`-clean. Format only the code you touch; a repo-wide `gofmt -w` would bury the real change.
 - Rate limiting keys on `X-Forwarded-For` (first entry), then `X-Real-IP`, then `RemoteAddr`. E2E raises both limits to 1000.
-- Docs mention a `ghcr.io/saasuke-labs/kotomi:latest` image; no workflow here publishes to GHCR (CI pushes to GCP Artifact Registry).
+- Docs mention a `ghcr.io/saasuke-labs/kotomi:latest` image; no workflow publishes any image (the VPS builds its own).
 - ADRs in `docs/adr/` are all marked "Proposed", but 002 (the `cmd/server` + handlers split, Go 1.25) and 003 (SQLite WAL, pool settings) are implemented. Follow them: handlers are methods on `ServerHandlers`, dependencies are injected through `server.Config`, and the `db.Store` and `pkg/models` stores take `context.Context` (the notification and analytics stores do not).
 - API errors use `pkg/errors` (`apierrors.WriteErrorWithRequestID`); log with `s.Logger.*Context(ctx, ...)` after enriching `ctx` via `logging.WithSiteID` etc.
 
 ## CI, release, deploy
 
-- One workflow, `.github/workflows/deploy_kotomi.yaml`, on push and PR to `main`: `unit-tests` (`go test ./pkg/... ./cmd/... -race`), `integration-tests`, `e2e-tests`, all on Go 1.25.x.
-- On push to `main`, after tests pass, `build-and-deploy` builds the Docker image, pushes it to GCP Artifact Registry tagged with the contents of `VERSION`, and deploys Cloud Run service `kotomi-prod` (secrets `GCP_SA_KEY`, `GCP_PROJECT_ID`, `GCP_REGION`). **Every merge to `main` deploys to production**, overwriting the image tag unless `VERSION` was bumped. The deploy step sets no application env vars; they live on the Cloud Run service.
+- One workflow, `.github/workflows/deploy_kotomi.yaml` ("Kotomi CI"), on push and PR to `main`: `unit-tests` (`go test ./pkg/... ./cmd/... -race`), `integration-tests`, `e2e-tests`, all on Go 1.25.x, and `docker-build` (builds the image and checks `/healthz`). Nothing deploys from CI.
+- Production is a Hetzner VPS: `deploy/hetzner/` (Docker Compose + Caddy for HTTPS, SQLite volume, `backup.sh`), guide in `docs/HETZNER_DEPLOYMENT.md`. Deploying is manual: `git pull` and `docker compose up -d --build` on the server. The old Cloud Run deploy was removed; `docs/GCP_DEPLOYMENT_SETUP.md` is historical.
 - Cutting a version is manual: edit `VERSION`, add a section to `CHANGELOG.md` (Keep a Changelog), tag `vX.Y.Z`, create the GitHub release. See `docs/RELEASE_PROCESS.md`.
 
 ## Which docs to trust
@@ -120,7 +120,7 @@ Widget: sources in `frontend/src/{api.js,ui.js,styles.css}`; `frontend/build.sh`
 | Routes, env vars, schema | The code: `cmd/server/routes.go`, `pkg/middleware`, `pkg/comments/sqlite.go` |
 | API reference | `docs/swagger.yaml` (regenerate after changing annotations); `README.md` has long curl examples |
 | End-user JWT format | `docs/AUTHENTICATION_API.md`, `docs/KOTOMI_AUTH.md`, ADR 001 |
-| Deploy and release | `docs/GCP_DEPLOYMENT_SETUP.md`, `docs/RELEASE_PROCESS.md`, `docs/FIRESTORE_SETUP.md`, `docs/DATABASE_BACKUP_RESTORE.md` |
+| Deploy and release | `docs/HETZNER_DEPLOYMENT.md`, `docs/RELEASE_PROCESS.md`, `docs/FIRESTORE_SETUP.md`, `docs/DATABASE_BACKUP_RESTORE.md` |
 | Admin panel usage | `docs/ADMIN_PANEL_GUIDE.md` |
 | Widget | `frontend/README.md`, `frontend/examples/` |
 | Manual requests | `.http/requests.http`, `scripts/smoke_test.sh`, `scripts/smoke_test_authenticated.sh` |

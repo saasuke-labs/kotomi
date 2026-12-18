@@ -135,3 +135,46 @@ jobs:
           done
           docker logs kotomi-ci
           exit 1
+
+  deploy:
+    # Deploys main to the Hetzner VPS over SSH. Skipped until the HETZNER_*
+    # secrets exist. Setup: docs/HETZNER_DEPLOYMENT.md#automatic-deploys
+    runs-on: ubuntu-latest
+    needs: [unit-tests, integration-tests, e2e-tests, docker-build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      HETZNER_HOST: ${{ secrets.HETZNER_HOST }}
+      HETZNER_USER: ${{ secrets.HETZNER_USER }}
+      HETZNER_SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
+      HETZNER_KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+      APP_DIR: ${{ vars.HETZNER_APP_DIR || '/opt/kotomi' }}
+
+    steps:
+      - name: Skip when deploy secrets are not set
+        if: env.HETZNER_HOST == '' || env.HETZNER_SSH_KEY == ''
+        run: echo "::notice::HETZNER_HOST / HETZNER_SSH_KEY not set; skipping deploy"
+
+      - name: Set up SSH
+        if: env.HETZNER_HOST != '' && env.HETZNER_SSH_KEY != ''
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$HETZNER_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          if [ -n "$HETZNER_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$HETZNER_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::HETZNER_KNOWN_HOSTS not set; trusting the host key ssh-keyscan returns"
+            ssh-keyscan -H "$HETZNER_HOST" > ~/.ssh/known_hosts
+          fi
+
+      - name: Deploy
+        if: env.HETZNER_HOST != '' && env.HETZNER_SSH_KEY != ''
+        run: |
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes \
+            "${HETZNER_USER:-root}@${HETZNER_HOST}" \
+            "set -e; cd '$APP_DIR'; git fetch --quiet origin main; git reset --hard '$GITHUB_SHA'; deploy/hetzner/deploy.sh"

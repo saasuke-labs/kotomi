@@ -1,4 +1,4 @@
-name: Build and Deploy Kotomi
+name: Kotomi CI
 
 on:
   push:
@@ -107,64 +107,31 @@ jobs:
           DB_PATH: ./kotomi_test.db
           PORT: 8888
 
-  build-and-deploy:
+  docker-build:
+    # Production runs on a Hetzner VPS (deploy/hetzner, docs/HETZNER_DEPLOYMENT.md),
+    # which builds the image itself. This job only checks that the image builds.
     runs-on: ubuntu-latest
-    needs: [unit-tests, integration-tests, e2e-tests]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-      id-token: write
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.25.x'
-
-      - name: Read VERSION and metadata
-        id: vars
+      - name: Build Docker image
         run: |
-          echo "version=$(cat VERSION)" >> $GITHUB_OUTPUT
-          echo "commit=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-          echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_OUTPUT
-
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Configure Docker for Artifact Registry
-        run: |
-          gcloud auth configure-docker ${{ secrets.GCP_REGION }}-docker.pkg.dev
-
-      - name: Build and push Docker image
-        run: |
-          IMAGE="${{ secrets.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/kotomi/kotomi:${{ steps.vars.outputs.version }}"
-          docker build -t "$IMAGE" \
-            --build-arg VERSION=${{ steps.vars.outputs.version }} \
-            --build-arg COMMIT=${{ steps.vars.outputs.commit }} \
-            --build-arg BUILD_TIME=${{ steps.vars.outputs.build_time }} \
+          docker build -t kotomi:ci \
+            --build-arg VERSION="$(cat VERSION)" \
+            --build-arg COMMIT="$(git rev-parse --short HEAD)" \
+            --build-arg BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             .
-          docker push "$IMAGE"
 
-      - name: Deploy to Cloud Run
+      - name: Smoke test the image
         run: |
-          IMAGE="${{ secrets.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/kotomi/kotomi:${{ steps.vars.outputs.version }}"
-          echo "Deploying $IMAGE to Cloud Run"
-          gcloud run deploy kotomi-prod \
-            --image "$IMAGE" \
-            --project ${{ secrets.GCP_PROJECT_ID }} \
-            --region ${{ secrets.GCP_REGION }} \
-            --platform managed \
-            --allow-unauthenticated \
-            --port 8080 \
-            --memory 512Mi \
-            --cpu 1 \
-            --max-instances 10 \
-            --timeout 300
+          docker run -d --name kotomi-ci -p 8080:8080 kotomi:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8080/healthz; then exit 0; fi
+            sleep 1
+          done
+          docker logs kotomi-ci
+          exit 1

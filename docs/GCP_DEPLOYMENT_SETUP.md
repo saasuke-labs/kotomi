@@ -1,5 +1,7 @@
 # GCP Deployment Setup Guide
 
+> **Historical.** Kotomi no longer deploys to Cloud Run; the `build-and-deploy` job was removed from CI. Production runs on a Hetzner VPS, see [HETZNER_DEPLOYMENT.md](HETZNER_DEPLOYMENT.md).
+
 This guide covers how to set up Kotomi for automated deployment to Google Cloud Platform (GCP) via GitHub Actions.
 
 ## Overview

@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin panel pages failed with "Template error": templates under `templates/admin/` were never loaded, and pages sharing the base layout overwrote each other. They now load per page (`pkg/templates`).
 - Opening admin pages such as `/admin/sites` in the browser returned JSON or a bare HTML fragment; they now render inside the admin layout. HTMX requests still get fragments and API clients still get JSON.
 
+### Removed
+- Automatic deploy to Google Cloud Run on every merge to `main`. CI now runs the tests and a Docker build check; production runs on a Hetzner VPS (`docs/HETZNER_DEPLOYMENT.md`).
+
 ### Changed
 - Updated documentation to use correct health endpoint (`/healthz` instead of `/health`)
 

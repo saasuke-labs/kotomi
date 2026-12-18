@@ -1,5 +1,7 @@
 # Release Process Documentation
 
+> **Deployment changed.** CI no longer deploys to Cloud Run, so the GCP and GitHub-secrets sections below are historical. Production runs on a Hetzner VPS: after tagging a release, update the server as described in [HETZNER_DEPLOYMENT.md](HETZNER_DEPLOYMENT.md#updating). Versioning and changelog steps still apply.
+
 This document describes the release process for Kotomi, including initial setup, version management, release checklists, and rollback procedures.
 
 ## Table of Contents

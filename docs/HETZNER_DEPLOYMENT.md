@@ -164,7 +164,4 @@ The startup log line `server starting` shows the version you set in
   (`RATE_LIMIT_GET`, `RATE_LIMIT_POST`) see real client addresses.
 - Keep `DB_PROVIDER=sqlite` (Compose sets it). Firestore only covers comments;
   the admin panel and reactions need SQLite.
-- Merges to `main` still deploy to Cloud Run through
-  `.github/workflows/deploy_kotomi.yaml`. The VPS only changes when you pull and
-  rebuild. If Hetzner replaces Cloud Run, remove or disable the
-  `build-and-deploy` job.
+- Nothing deploys automatically. CI (`.github/workflows/deploy_kotomi.yaml`) runs the tests and checks that the Docker image builds; you update the server with the steps above.

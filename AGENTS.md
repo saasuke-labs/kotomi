@@ -103,15 +103,14 @@ Widget: sources in `frontend/src/{api.js,ui.js,styles.css}`; `frontend/build.sh`
 - The Dockerfile passes `-X main.version/commit/buildTime` into the vars in `cmd/main.go`; the `server starting` log line shows them (`dev` for a plain `go build`).
 - 57 Go files are not `gofmt`-clean. Format only the code you touch; a repo-wide `gofmt -w` would bury the real change.
 - Rate limiting keys on `X-Forwarded-For` (first entry), then `X-Real-IP`, then `RemoteAddr`. E2E raises both limits to 1000.
-- Docs mention a `ghcr.io/saasuke-labs/kotomi:latest` image; no workflow here publishes to GHCR (CI pushes to GCP Artifact Registry).
+- Docs mention a `ghcr.io/saasuke-labs/kotomi:latest` image; no workflow publishes any image (the VPS builds its own).
 - ADRs in `docs/adr/` are all marked "Proposed", but 002 (the `cmd/server` + handlers split, Go 1.25) and 003 (SQLite WAL, pool settings) are implemented. Follow them: handlers are methods on `ServerHandlers`, dependencies are injected through `server.Config`, and the `db.Store` and `pkg/models` stores take `context.Context` (the notification and analytics stores do not).
 - API errors use `pkg/errors` (`apierrors.WriteErrorWithRequestID`); log with `s.Logger.*Context(ctx, ...)` after enriching `ctx` via `logging.WithSiteID` etc.
 
 ## CI, release, deploy
 
-- One workflow, `.github/workflows/deploy_kotomi.yaml`, on push and PR to `main`: `unit-tests` (`go test ./pkg/... ./cmd/... -race`), `integration-tests`, `e2e-tests`, all on Go 1.25.x.
-- On push to `main`, after tests pass, `build-and-deploy` builds the Docker image, pushes it to GCP Artifact Registry tagged with the contents of `VERSION`, and deploys Cloud Run service `kotomi-prod` (secrets `GCP_SA_KEY`, `GCP_PROJECT_ID`, `GCP_REGION`). **Every merge to `main` deploys to production**, overwriting the image tag unless `VERSION` was bumped. The deploy step sets no application env vars; they live on the Cloud Run service.
-- Self-hosting on a VPS: `deploy/hetzner/` (Docker Compose + Caddy for HTTPS, SQLite volume, `backup.sh`), guide in `docs/HETZNER_DEPLOYMENT.md`. It is independent of the Cloud Run workflow.
+- One workflow, `.github/workflows/deploy_kotomi.yaml` ("Kotomi CI"), on push and PR to `main`: `unit-tests` (`go test ./pkg/... ./cmd/... -race`), `integration-tests`, `e2e-tests`, all on Go 1.25.x, and `docker-build` (builds the image and checks `/healthz`). Nothing deploys from CI.
+- Production is a Hetzner VPS: `deploy/hetzner/` (Docker Compose + Caddy for HTTPS, SQLite volume, `backup.sh`), guide in `docs/HETZNER_DEPLOYMENT.md`. Deploying is manual: `git pull` and `docker compose up -d --build` on the server. The old Cloud Run deploy was removed; `docs/GCP_DEPLOYMENT_SETUP.md` is historical.
 - Cutting a version is manual: edit `VERSION`, add a section to `CHANGELOG.md` (Keep a Changelog), tag `vX.Y.Z`, create the GitHub release. See `docs/RELEASE_PROCESS.md`.
 
 ## Which docs to trust
@@ -121,7 +120,7 @@ Widget: sources in `frontend/src/{api.js,ui.js,styles.css}`; `frontend/build.sh`
 | Routes, env vars, schema | The code: `cmd/server/routes.go`, `pkg/middleware`, `pkg/comments/sqlite.go` |
 | API reference | `docs/swagger.yaml` (regenerate after changing annotations); `README.md` has long curl examples |
 | End-user JWT format | `docs/AUTHENTICATION_API.md`, `docs/KOTOMI_AUTH.md`, ADR 001 |
-| Deploy and release | `docs/GCP_DEPLOYMENT_SETUP.md`, `docs/RELEASE_PROCESS.md`, `docs/FIRESTORE_SETUP.md`, `docs/DATABASE_BACKUP_RESTORE.md` |
+| Deploy and release | `docs/HETZNER_DEPLOYMENT.md`, `docs/RELEASE_PROCESS.md`, `docs/FIRESTORE_SETUP.md`, `docs/DATABASE_BACKUP_RESTORE.md` |
 | Admin panel usage | `docs/ADMIN_PANEL_GUIDE.md` |
 | Widget | `frontend/README.md`, `frontend/examples/` |
 | Manual requests | `.http/requests.http`, `scripts/smoke_test.sh`, `scripts/smoke_test_authenticated.sh` |

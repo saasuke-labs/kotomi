@@ -153,6 +153,18 @@ git pull
 deploy/hetzner/deploy.sh
 ```
 
+Or from your own machine, without logging in to the server:
+
+```bash
+cp deploy/hetzner/remote.env.example deploy/hetzner/remote.env   # set HETZNER_HOST, HETZNER_USER
+deploy/hetzner/deploy-remote.sh             # deploys origin/main
+deploy/hetzner/deploy-remote.sh my-branch   # or any pushed branch, tag or commit
+```
+
+It asks for confirmation (set `YES=1` to skip), then SSHes in, checks out
+that exact commit on the server and runs `deploy.sh`. The server pulls from
+GitHub, so push first. `remote.env` is gitignored.
+
 `deploy.sh` backs up the database (if Kotomi is running), rebuilds the image,
 restarts the containers, waits for `/healthz`, and prunes old images. The
 startup log line `server starting` shows the version and commit.

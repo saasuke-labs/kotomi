@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Automatic deploy to the Hetzner VPS on push to `main` (SSH, `deploy/hetzner/deploy.sh`), enabled by the `HETZNER_*` repository secrets
+- `deploy/hetzner/deploy-remote.sh` deploys any pushed ref to the VPS from a developer machine over SSH
 - Self-hosting on a VPS: `deploy/hetzner/` (Docker Compose, Caddy with automatic HTTPS, SQLite volume, `backup.sh`) and `docs/HETZNER_DEPLOYMENT.md`
 - The startup log shows the version, commit and build time passed by the Dockerfile
 - Smoke test scripts for deployment validation

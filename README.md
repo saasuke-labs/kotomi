@@ -104,7 +104,7 @@ For detailed Firestore setup instructions, see [Firestore Setup Guide](docs/FIRE
 
 Production runs on a single VPS with Docker Compose and Caddy (automatic HTTPS). See the **[Hetzner Deployment Guide](docs/HETZNER_DEPLOYMENT.md)** and `deploy/hetzner/`.
 
-The GitHub Actions workflow runs the tests and checks that the Docker image builds on every push and pull request. It does not deploy.
+The GitHub Actions workflow runs the tests and checks that the Docker image builds on every push and pull request. Pushes to `main` deploy to the VPS over SSH once the `HETZNER_*` secrets are set (see the guide).
 
 ## Documentation & Guides
 

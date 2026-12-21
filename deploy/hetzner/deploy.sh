@@ -17,8 +17,10 @@ fi
 
 export KOTOMI_VERSION
 export KOTOMI_COMMIT
+export KOTOMI_BUILD_TIME
 KOTOMI_VERSION=$(cat ../../VERSION)
 KOTOMI_COMMIT=$(git rev-parse --short HEAD)
+KOTOMI_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 docker compose up -d --build --remove-orphans
 
